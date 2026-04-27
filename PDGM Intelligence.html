@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDGM Intelligence</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  html, body, #root { height: 100%; }
+  body {
+    font-family: 'Lora', Georgia, serif;
+    background: #f5f5f7;
+    color: #1e1b2e;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  /* Slider */
+  .pdgm-slider {
+    -webkit-appearance: none; appearance: none;
+    height: 4px;
+    background: linear-gradient(to right, #8b5cf6 var(--fill, 0%), rgba(15,15,20,0.08) var(--fill, 0%));
+    border-radius: 999px; outline: none;
+  }
+  .pdgm-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px;
+    background: #fff; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 0 2px #8b5cf6, 0 1px 2px rgba(15,15,20,0.15);
+  }
+  .pdgm-slider::-moz-range-thumb {
+    width: 14px; height: 14px; background: #fff; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 0 2px #8b5cf6, 0 1px 2px rgba(15,15,20,0.15); border: none;
+  }
+
+  .pdgm-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .pdgm-scroll::-webkit-scrollbar-track { background: transparent; }
+  .pdgm-scroll::-webkit-scrollbar-thumb { background: rgba(15,15,20,0.10); border-radius: 999px; }
+  .pdgm-scroll::-webkit-scrollbar-thumb:hover { background: rgba(15,15,20,0.20); }
+
+  .nav-item { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px; color:#64748b; font-size:12.5px; font-weight:500; cursor:pointer; }
+  .nav-item:hover { background: rgba(15,15,20,0.04); color:#1e1b2e; }
+  .nav-item.active { background:#8b5cf6; color:#fff; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="pdgm-data.js"></script>
+<script src="pdgm-engine.js"></script>
+<script type="text/babel" src="pdgm-ui.jsx"></script>
+<script type="text/babel" src="pdgm-left.jsx"></script>
+<script type="text/babel" src="pdgm-center.jsx"></script>
+<script type="text/babel" src="pdgm-right.jsx"></script>
+
+<script type="text/babel">
+const { useState, useMemo, useEffect } = React;
+
+function useSliderFill() {
+  useEffect(() => {
+    document.querySelectorAll('input.pdgm-slider').forEach((el) => {
+      const min = parseFloat(el.min) || 0;
+      const max = parseFloat(el.max) || 100;
+      const val = parseFloat(el.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      el.style.setProperty('--fill', pct + '%');
+    });
+  });
+}
+
+const DEMO_SCENARIOS = {
+  stroke: {
+    label: "Stroke (NEURO)",
+    state: {
+      primaryDx: window.PDGM_DATA.ICD10_PRIMARY.find((o) => o.code === "I63.9") || null,
+      functionalScores: { M1800: 1, M1810: 1, M1820: 1, M1830: 2, M1840: 1, M1850: 1, M1860: 2 },
+      comorbidityCodes: ["I10"],
+      admission: "INSTITUTIONAL",
+      timing: "EARLY",
+      visitCount: 3,
+    },
+  },
+  lupa: {
+    label: "LUPA Risk (WOUND)",
+    state: {
+      primaryDx: window.PDGM_DATA.ICD10_PRIMARY.find((o) => o.code === "L89.90") || null,
+      functionalScores: { M1800: 2, M1810: 2, M1820: 2, M1830: 2, M1840: 2, M1850: 2, M1860: 2 },
+      comorbidityCodes: [],
+      admission: "COMMUNITY",
+      timing: "EARLY",
+      visitCount: 2,
+    },
+  },
+};
+
+const INITIAL_STATE = DEMO_SCENARIOS.stroke.state;
+
+function App() {
+  const [state, setState] = useState(INITIAL_STATE);
+  const [demoMenuOpen, setDemoMenuOpen] = useState(false);
+  useSliderFill();
+
+  const derived = useMemo(() => {
+    const E = window.PDGM_ENGINE;
+    const total = Object.values(state.functionalScores).reduce((a, b) => a + b, 0);
+    const functional = E.functionalLevel(total);
+    const comorbidity = E.comorbidityLevel(state.comorbidityCodes);
+    const clinicalGroup = state.primaryDx?.group ?? null;
+    const weight = E.caseMixWeight({ clinicalGroup, functional, comorbidity, admission: state.admission, timing: state.timing });
+    const payment = E.estimatedPayment(weight);
+    const lupa = clinicalGroup ? E.lupaCheck({ clinicalGroup, visitCount: state.visitCount }) : { atRisk: false, threshold: 0, lupaPayment: 0 };
+    const hipps = E.hippsCode({ timing: state.timing, admission: state.admission, clinicalGroup, functional, comorbidity });
+    const whatIf = clinicalGroup ? E.whatIfFunctional(state) : [];
+    return { functional, comorbidity, weight, payment, timing: state.timing, admission: state.admission, functionalTotal: total, lupa, hipps, whatIf };
+  }, [state]);
+
+  function reset() {
+    setState({ primaryDx: null, functionalScores: { M1800: 0, M1810: 0, M1820: 0, M1830: 0, M1840: 0, M1850: 0, M1860: 0 }, comorbidityCodes: [], admission: "COMMUNITY", timing: "EARLY", visitCount: 0 });
+  }
+  function loadDemo(key) { setState(DEMO_SCENARIOS[key].state); setDemoMenuOpen(false); }
+
+  useEffect(() => {
+    if (!demoMenuOpen) return;
+    function onDoc(e) { if (!e.target.closest('[data-demo-menu]')) setDemoMenuOpen(false); }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [demoMenuOpen]);
+
+  return (
+    <div className="h-full flex">
+      {/* Sidebar */}
+      <nav className="w-56 shrink-0 border-r border-slate-200 bg-white p-4 flex flex-col gap-4 hidden lg:flex">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center">
+            <span className="text-white text-[10px] font-bold tracking-wider">PI</span>
+          </div>
+          <span className="text-[14px] font-semibold text-slate-900">PDGM Intel</span>
+        </div>
+        <div className="space-y-0.5">
+          <a className="nav-item">Dashboard</a>
+          <a className="nav-item">Patients</a>
+          <a className="nav-item active">Analyzer</a>
+          <a className="nav-item">Claims <span className="ml-auto text-[10px] font-mono bg-rose-100 text-rose-700 px-1.5 rounded-full">7</span></a>
+          <a className="nav-item">Reports</a>
+        </div>
+        <div className="mt-4 space-y-0.5">
+          <div className="text-[9.5px] uppercase tracking-wider text-slate-400 font-semibold px-3 mb-1">Library</div>
+          <a className="nav-item">ICD-10</a>
+          <a className="nav-item">OASIS-E</a>
+          <a className="nav-item">CMS Rates</a>
+        </div>
+        <div className="mt-auto pt-3 border-t border-slate-200 flex items-center gap-2">
+          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-violet-400 to-violet-700 flex items-center justify-center text-[10px] font-semibold text-white">NR</div>
+          <div className="min-w-0">
+            <div className="text-[12px] font-medium text-slate-900 truncate">Nikitha R.</div>
+            <div className="text-[10px] text-slate-500">Riverbend HH</div>
+          </div>
+        </div>
+      </nav>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top header */}
+        <header className="px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+              <span>Patients</span>
+              <span>/</span>
+              <span>Margaret Reyes</span>
+            </div>
+            <h1 className="text-[18px] font-semibold text-slate-900 mt-0.5">Reimbursement Analyzer</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-[11px] text-slate-600">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              CMS Pricer 2025.Q2
+            </div>
+            <div className="relative" data-demo-menu>
+              <button onClick={() => setDemoMenuOpen((v) => !v)} className="px-3 py-1.5 text-[11.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-full transition-colors flex items-center gap-1">
+                Demo data
+                <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              {demoMenuOpen && (
+                <div className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-30">
+                  {Object.entries(DEMO_SCENARIOS).map(([key, s]) => (
+                    <button key={key} onClick={() => loadDemo(key)}
+                      className="w-full text-left px-3 py-2 text-[11.5px] text-slate-700 hover:bg-violet-50 hover:text-violet-700 flex items-center justify-between">
+                      {s.label}
+                      <span className="font-mono text-[10px] text-slate-400">{s.state.primaryDx?.code}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button onClick={reset} className="px-3 py-1.5 text-[11.5px] font-medium text-slate-700 border border-slate-200 rounded-full hover:bg-slate-50 transition-colors">Reset</button>
+            <button className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-full transition-colors">Lock period</button>
+          </div>
+        </header>
+
+        {/* Grid */}
+        <main className="flex-1 overflow-auto p-6">
+          <div className="grid gap-4 h-full min-h-[640px]" style={{ gridTemplateColumns: "minmax(320px, 1fr) minmax(420px, 1.4fr) minmax(300px, 1fr)", minWidth: "1100px" }}>
+            <LeftPanel state={state} setState={setState} />
+            <CenterPanel derived={derived} state={state} />
+            <RightPanel derived={derived} state={state} setState={setState} />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
