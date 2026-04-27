@@ -1,4 +1,4 @@
-// Center card — purple hero with payment ring + breakdown row
+// Center card — dark navy/violet hero with payment ring + breakdown row
 function CenterPanel({ derived, state }) {
   const { CLINICAL_GROUPS, PDGM_CONSTANTS } = window.PDGM_DATA;
   const noDx = !state.primaryDx;
@@ -10,35 +10,94 @@ function CenterPanel({ derived, state }) {
 
   return (
     <div className="h-full grid grid-rows-[auto_1fr_auto] gap-4 min-h-0">
-      {/* HERO - purple card */}
-      <Card accent padding="p-6">
-        <CardHeader accent title="Estimated Reimbursement"
-          meta="CY25 base rate · 30-day"
-          action={<span className="font-mono text-[11px] text-white/80 px-2 py-0.5 bg-white/15 rounded-md">{derived.hipps}</span>}
-        />
-        <div className="flex items-center gap-6">
+      {/* HERO - dark navy/violet section */}
+      <section
+        style={{
+          background: "linear-gradient(135deg, #0f0f1a 0%, #1e1040 50%, #0d0d1f 100%)",
+          boxShadow: "0 0 40px rgba(139,92,246,0.18), 0 4px 24px rgba(0,0,0,0.4)",
+          borderRadius: "16px",
+          border: "1px solid rgba(139,92,246,0.2)",
+          padding: "24px",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        {/* glow blob */}
+        <div style={{
+          position: "absolute", top: "-40px", right: "-40px",
+          width: "180px", height: "180px",
+          background: "radial-gradient(circle, rgba(139,92,246,0.22) 0%, transparent 70%)",
+          pointerEvents: "none",
+        }} />
+
+        {/* pill header row */}
+        <div className="flex items-center justify-between mb-4" style={{ position: "relative" }}>
+          <div className="flex items-center gap-2.5">
+            {/* numbered tile */}
+            <span style={{
+              background: "rgba(139,92,246,0.18)",
+              border: "1px solid rgba(139,92,246,0.35)",
+              borderRadius: "8px",
+              fontFamily: "JetBrains Mono, monospace",
+              fontSize: "10px",
+              fontWeight: 700,
+              color: "#c4b5fd",
+              padding: "3px 7px",
+              letterSpacing: "0.05em",
+            }}>01</span>
+            {/* pill title */}
+            <span style={{
+              background: "rgba(139,92,246,0.15)",
+              border: "1px solid rgba(139,92,246,0.28)",
+              borderRadius: "999px",
+              fontSize: "10.5px",
+              fontWeight: 600,
+              color: "#ddd6fe",
+              padding: "3px 12px",
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+            }}>Estimated Reimbursement</span>
+          </div>
+          {/* HIPPS chip */}
+          <span style={{
+            fontFamily: "JetBrains Mono, monospace",
+            fontSize: "11px",
+            color: "rgba(221,214,254,0.85)",
+            background: "rgba(255,255,255,0.08)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            borderRadius: "8px",
+            padding: "3px 10px",
+          }}>{derived.hipps}</span>
+        </div>
+
+        {/* meta label */}
+        <div style={{ fontSize: "10px", color: "rgba(196,181,253,0.55)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "16px", position: "relative" }}>
+          CY25 base rate · 30-day
+        </div>
+
+        <div className="flex items-center gap-6" style={{ position: "relative" }}>
           <RingScore value={derived.payment} max={maxPay} size={180} stroke={16}
             label={
               <div className="text-center">
                 <div className="text-[36px] font-bold text-white tabular-nums leading-none font-mono">
                   ${noDx ? "—" : derived.payment.toLocaleString()}
                 </div>
-                <div className="text-[10px] text-violet-100/80 uppercase tracking-wider mt-1">30-day</div>
+                <div className="text-[10px] uppercase tracking-wider mt-1" style={{ color: "rgba(196,181,253,0.7)" }}>30-day</div>
               </div>
             }
           />
           <div className="flex-1 min-w-0 space-y-3">
-            <Stat label="Weight" value={derived.weight.toFixed(4)} />
-            <Stat label="Base Rate" value={`$${PDGM_CONSTANTS.BASE_RATE.toLocaleString()}`} />
-            <Stat label="Visits" value={`${state.visitCount}`} />
+            <DarkStat label="Weight" value={derived.weight.toFixed(4)} />
+            <DarkStat label="Base Rate" value={`$${PDGM_CONSTANTS.BASE_RATE.toLocaleString()}`} />
+            <DarkStat label="Visits" value={`${state.visitCount}`} />
             {state.primaryDx && (() => {
               const groupAvg = Math.round(PDGM_CONSTANTS.BASE_RATE * CLINICAL_GROUPS[state.primaryDx.group].baseWeight);
               const delta = derived.payment - groupAvg;
               const sign = delta >= 0 ? "↑" : "↓";
               return (
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/15">
-                  <span className="text-[10.5px] text-violet-100/80 uppercase tracking-wider whitespace-nowrap">vs. Avg</span>
-                  <span className="font-mono text-[12.5px] font-semibold text-white tabular-nums truncate">
+                <div className="flex items-center justify-between gap-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+                  <span style={{ fontSize: "10.5px", color: "rgba(196,181,253,0.65)", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>vs. Avg</span>
+                  <span className="font-mono tabular-nums truncate" style={{ fontSize: "12.5px", fontWeight: 600, color: "#fff" }}>
                     {sign} ${Math.abs(delta).toLocaleString()}
                   </span>
                 </div>
@@ -46,7 +105,7 @@ function CenterPanel({ derived, state }) {
             })()}
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* PDGM 5-dimension breakdown row */}
       <Card padding="p-5">
@@ -95,6 +154,15 @@ function Stat({ label, value }) {
     <div className="flex items-baseline justify-between gap-2">
       <span className="text-[10.5px] text-violet-100/80 uppercase tracking-wider whitespace-nowrap">{label}</span>
       <span className="font-mono text-[13px] font-semibold text-white tabular-nums truncate">{value}</span>
+    </div>
+  );
+}
+
+function DarkStat({ label, value }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span style={{ fontSize: "10.5px", color: "rgba(196,181,253,0.65)", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{label}</span>
+      <span className="font-mono tabular-nums truncate" style={{ fontSize: "13px", fontWeight: 600, color: "#ede9fe" }}>{value}</span>
     </div>
   );
 }
